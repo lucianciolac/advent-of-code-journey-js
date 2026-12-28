@@ -23,8 +23,7 @@ function main() {
   const grid = makeGrid(LINES);
   const source = findSource(grid);
 
-  let splitterCount = 0;
-  splitterCount = propagateBeamDown(grid, source.row + 1, source.col);
+  const splitterCount = propagateBeamDown(grid, source.row + 1, source.col);
 
   const tEnd = performance.now();
 
