@@ -1,33 +1,33 @@
 {
   "name": "advent-of-code-journey-js",
   "version": "0.0.1",
+  "private": true,
   "description": "JavaScript Solutions for Advent Of Code",
   "license": "MIT",
   "author": "Lucian Ciolac",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   },
   "scripts": {
-    "aoc:prepare": "node --env-file=.env ./scripts/prepare.js",
+    "aoc:prepare": "node --env-file-if-exists=.env ./scripts/prepare.js",
     "run:all": "node ./scripts/run-all.js",
     "run:day": "node ./scripts/run-day.js",
     "test": "vitest run",
     "start": "npm run run:all",
-    "lint": "eslint .",
+    "lint": "eslint . && prettier --check \"**/*.js\"",
     "format": "prettier --write .",
     "prepare": "husky"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.2",
-    "eslint": "^9.39.2",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-prettier": "^5.5.4",
-    "globals": "^17.0.0",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.1",
     "husky": "^9.1.7",
-    "lint-staged": "^16.2.7",
-    "prettier": "3.7.4",
-    "vitest": "^4.0.17"
+    "lint-staged": "^17.7.1",
+    "prettier": "3.10.3",
+    "vitest": "^5.1.2"
   },
   "lint-staged": {
     "*.js": [

@@ -1,89 +1,47 @@
 # Advent of Code - JavaScript
 
-[![Node.js](https://img.shields.io/badge/node-%3E%3D%2020-brightgreen)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D%2024-brightgreen)](https://nodejs.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Lint](https://github.com/lucianciolac/advent-of-code-journey-js/actions/workflows/lint.yml/badge.svg)](https://github.com/lucianciolac/advent-of-code-journey-js/actions/workflows/lint.yml)
 [![Tests](https://github.com/lucianciolac/advent-of-code-journey-js/actions/workflows/tests.yml/badge.svg)](https://github.com/lucianciolac/advent-of-code-journey-js/actions/workflows/tests.yml)
 
-## About
+My JavaScript solutions for [Advent of Code](https://adventofcode.com). I solve the puzzles to stay sharp with JavaScript and algorithms, and share the code for anyone looking for inspiration.
 
-My JavaScript solutions for **Advent of Code**.
-
-I use this repository to:
-
-- Stay sharp with **JavaScript** and **algorithms**
-- Share solutions for anyone looking for **inspiration**
+Each day has a folder, `<year>/day_<DD>/`, with one file per part. Puzzle texts and my inputs are not in the repo, because Advent of Code [asks not to share them](https://adventofcode.com/about#faq_copying). To run a solution, download your own input first.
 
 ## Solution Philosophy
 
-- Uses **procedural**, **imperative**, and **functional** approaches
-- Focuses on **performance** without sacrificing clarity
-- Prioritizes **readability** over clever but obscure one-liners
+Each solution is a single-file Node.js program that relies only on Node and a local input file. All logic is self-contained, making the code easy to read without navigating across multiple files.
 
-## Notes
-
-- Each solution is a **single-file Node.js program** that relies only on **Node** and a **local input file**. All logic is **self-contained**, making the code easy to read without navigating across multiple files.
-- Follows **[Advent of Code 2025](https://adventofcode.com/2025/about)** sharing guidelines (no puzzle text, no personal inputs)
-
-## Requirements
-
-- **Node.js**: >= 20
+- Uses procedural, imperative, and functional approaches
+- Focuses on performance
+- Prioritizes readability
 
 ## Setup
 
-To enable `npm run aoc:prepare`, create a `.env` file (copy from `.env.example`) with:
+You need Node.js 24 or later. `npm install` is optional and only adds the tools for testing and linting.
 
-- `AOC_SESSION`: your AoC session cookie value (without the `session=` prefix)
-- `AOC_USER_AGENT`: your email or GitHub account (per AoC automation guidelines)
+To download inputs, copy `.env.example` to `.env` and set:
 
-## Scripts
+- `AOC_SESSION`: the value of your `session` cookie on adventofcode.com, without `session=`
+- `AOC_USER_AGENT`: your email or GitHub account, as the Advent of Code automation guidelines ask
 
-### `npm run aoc:prepare` (bootstrap a day)
-
-Creates `<year>/day_<DD>/`, downloads the puzzle input, and prepares solution files.
-
-- Creates: `<year>/day_<DD>/`
-- Writes: `input.txt` (**overwrites every run**)
-- Writes (if missing): `part1.js`, `part2.js`
-
-**Usage**
+## Usage
 
 ```bash
-# Uses AoC today in America/New_York when in the event window
-npm run aoc:prepare
+# Download the input and create the solution files
+npm run aoc:prepare             # today's puzzle, during the event (New York time)
+npm run aoc:prepare -- 1        # day 1 of the latest event
+npm run aoc:prepare -- 1 2025   # day 1 of 2025
 
-# Day only
-npm run aoc:prepare -- 1
+# Run one day
+npm run run:day -- 1            # latest year in the repo
+npm run run:day -- 1 2025       # a specific year
+npm run run:day -- 1 2025 2     # only part 2
 
-# Day + year
-npm run aoc:prepare -- 1 2025
+# Run everything
+npm run run:all                 # all years
+npm run run:all -- 2025         # a single year
 ```
 
-Notes:
-
-- The `day` argument accepts `1` or `01` (it’s normalized to `day_01`).
-
-### `npm run run:day` (execute a single day)
-
-Runs the `part1.js` and `part2.js` files for a single day.
-
-**Usage**
-
-```bash
-# Run both parts (defaults to latest discovered year)
-npm run run:day -- 1
-
-# Run both parts for a specific year
-npm run run:day -- 1 2025
-
-# Run a single part (1 or 2)
-npm run run:day -- 1 2025 2
-```
-
-### `npm run run:all` (execute all solutions)
-
-Runs every existing `part1.js` / `part2.js` found under `./<year>/day_<DD>/` in order, and stops on the first failure.
-
-```bash
-npm run run:all
-```
+`aoc:prepare` downloads `input.txt` on every run, but creates `part1.js` and `part2.js` only if they don't exist. `run:day` shows everything a solution prints. `run:all` shows the `Answer:` and `Time:` lines in a table and stops at the first failure.

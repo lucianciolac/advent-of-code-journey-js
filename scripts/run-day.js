@@ -1,50 +1,34 @@
 #!/usr/bin/env node
 
-import { exit } from 'node:process';
-import { parseArgs as parseNodeArgs } from 'node:util';
-import { createLogger, EXIT } from './utils/logger.js';
-import { runSingleDay } from './lib/run/index.js';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
 
-const logger = createLogger();
+import { CliError, runCommand } from './lib/cli.js';
+import { findSolutions } from './lib/solutions.js';
+import * as ui from './lib/ui.js';
 
-const usage = () => {
-  logger.info('Usage: <day> [year] [part]');
-  logger.info('  <day> - day number (1 or 01)');
-  logger.info('  [year] - optional year (defaults to latest)');
-  logger.info('  [part] - optional part number (1 or 2) to run only that part');
-};
+const usage = `
+Usage: npm run run:day -- <day> [year] [part]
 
-try {
-  const { positionals } = parseNodeArgs({
-    args: process.argv.slice(2),
-    strict: true,
-    allowPositionals: true,
-    options: {},
-  });
+  day   1 or 01
+  year  defaults to the latest year with solutions
+  part  1 or 2, defaults to both
+`;
 
-  if (positionals.length === 0) {
-    usage();
-    process.exit(0);
+await runCommand(usage, (day, year, part) => {
+  if (!day) {
+    console.log(usage);
+    return;
   }
 
-  const dayArg = positionals[0];
-  const yearArg = positionals[1];
-  const partArg = positionals[2];
+  year ??= findSolutions().at(-1).split('/')[0];
 
-  if (!/^[0-9]{1,2}$/.test(String(dayArg)) || Number(dayArg) < 1 || Number(dayArg) > 25) {
-    throw new Error('A valid day number must be provided. It should be between 1 and 25.');
+  for (const file of findSolutions({ day, year, part })) {
+    ui.title(file);
+    const { status, signal } = spawnSync(process.execPath, [path.basename(file)], {
+      cwd: path.dirname(file),
+      stdio: 'inherit',
+    });
+    if (status !== 0) throw new CliError(`${file} failed\nExit code: ${status ?? signal}`);
   }
-
-  if (yearArg && !/^[0-9]{4}$/.test(String(yearArg))) {
-    throw new Error('Year argument must be a valid year (4 digits).');
-  }
-
-  if (partArg && !/^[0-9]+$/.test(String(partArg))) {
-    throw new Error('Part argument must be a valid number (1 or 2).');
-  }
-
-  runSingleDay(dayArg, yearArg, partArg, logger);
-} catch (err) {
-  logger.error(err);
-  exit(EXIT.ERROR);
-}
+});

@@ -1,7 +1,8 @@
+// run-all.js reads the "Answer:" and "Time:" lines.
 export function renderSolutionTemplate({ year, day, part }) {
   return `/**
  * Advent of Code – Day ${day}, Part ${part}
- * https://adventofcode.com/${year}/day/${Number(day)}
+ * https://adventofcode.com/${year}/day/${day}
  */
 
 // Uncomment as needed

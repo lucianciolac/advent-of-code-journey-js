@@ -1,46 +1,62 @@
-import { describe, it, expect } from 'vitest';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { readFile } from 'node:fs/promises';
+import { describe, expect, it } from 'vitest';
+import { useTempProject } from '../helpers/temp-project.js';
 
-import { runCli } from '../helpers/run-cli.js';
-import { withTempRoot } from '../helpers/tmp-root.js';
-
-const repoRoot = process.cwd();
-const prepareScript = path.join(repoRoot, 'scripts', 'prepare.js');
-const fetchMock = pathToFileURL(
-  path.join(repoRoot, 'scripts', 'tests', 'helpers', 'mock-aoc-fetch.mjs')
-).href;
+const credentials = { AOC_SESSION: 'test-session', AOC_USER_AGENT: 'test-agent' };
 
 describe('scripts/prepare.js (e2e)', () => {
-  it('bootstraps a day folder and writes input + templates (offline fetch)', async () => {
-    await withTempRoot(async (tmpRoot) => {
-      const input = 'line1\nline2\n';
+  const project = useTempProject();
 
-      const res = await runCli({
-        cwd: repoRoot,
-        args: ['--import', fetchMock, prepareScript, '1', '2025'],
-        env: {
-          AOC_PROJECT_ROOT: tmpRoot,
-          AOC_SESSION: 'test-session',
-          AOC_USER_AGENT: 'test-agent',
-          AOC_TEST_INPUT: input,
-        },
-      });
+  it('bootstraps a day folder and writes input + templates', () => {
+    const { code, stdout } = project.run('prepare.js', ['1', '2025'], credentials);
 
-      expect(res.code).toBe(0);
+    expect(code).toBe(0);
+    expect(project.read('2025/day_01/input.txt')).toBe(
+      'https://adventofcode.com/2025/day/1/input\nsession=test-session\ntest-agent\n'
+    );
+    for (const part of [1, 2]) {
+      const solution = project.read(`2025/day_01/part${part}.js`);
+      expect(solution).toContain('https://adventofcode.com/2025/day/1');
+      expect(solution).toContain(`Part ${part}`);
+    }
+    expect(stdout).toContain('2025/day_01/input.txt (downloaded)');
+  });
 
-      const dayDir = path.join(tmpRoot, '2025', 'day_01');
-      const written = await readFile(path.join(dayDir, 'input.txt'), 'utf8');
-      expect(written).toBe(input);
+  it('overwrites the input but keeps existing solutions', () => {
+    project.write('2025/day_01/input.txt', 'old input');
+    project.write('2025/day_01/part1.js', '// my solution');
 
-      const part1 = await readFile(path.join(dayDir, 'part1.js'), 'utf8');
-      const part2 = await readFile(path.join(dayDir, 'part2.js'), 'utf8');
-      expect(part1).toContain('https://adventofcode.com/2025/day/1');
-      expect(part1).toContain('Part 1');
-      expect(part2).toContain('https://adventofcode.com/2025/day/1');
-      expect(part2).toContain('Part 2');
-      expect(res.output).toContain('Puzzle input ready');
+    const { code } = project.run('prepare.js', ['01', '2025'], credentials);
+
+    expect(code).toBe(0);
+    expect(project.read('2025/day_01/input.txt')).not.toContain('old input');
+    expect(project.read('2025/day_01/part1.js')).toBe('// my solution');
+  });
+
+  it.each(['AOC_SESSION', 'AOC_USER_AGENT'])('exits with error code without %s', (name) => {
+    const { code, stderr } = project.run('prepare.js', ['1', '2025'], {
+      ...credentials,
+      [name]: undefined,
     });
+
+    expect(code).toBe(2);
+    expect(stderr).toContain('AOC_SESSION and AOC_USER_AGENT must be set');
+  });
+
+  it.each([
+    ['400', 'HTTP 400\nCheck AOC_SESSION'],
+    ['404', 'HTTP 404\nThis puzzle does not exist or is not unlocked yet'],
+    ['500', 'HTTP 500\nCheck AOC_SESSION'],
+    ['503', 'HTTP 503\nTry again later'],
+    ['offline', 'ENOTFOUND'],
+    ['interrupted', 'UND_ERR_SOCKET'],
+  ])('writes nothing when the download fails (%s)', (status, message) => {
+    const { code, stderr } = project.run('prepare.js', ['1', '2025'], {
+      ...credentials,
+      MOCK_STATUS: status,
+    });
+
+    expect(code).toBe(2);
+    expect(stderr).toContain(`Could not download the input: ${message}`);
+    expect(project.exists('2025')).toBe(false);
   });
 });

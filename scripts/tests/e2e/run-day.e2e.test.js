@@ -1,123 +1,69 @@
-import { describe, it, expect } from 'vitest';
-import path from 'node:path';
-
-import { runCli } from '../helpers/run-cli.js';
-import { withTempRoot, writeJsFile } from '../helpers/tmp-root.js';
-
-const repoRoot = process.cwd();
-const runDayScript = path.join(repoRoot, 'scripts', 'run-day.js');
+import { describe, expect, it } from 'vitest';
+import { useTempProject } from '../helpers/temp-project.js';
 
 describe('scripts/run-day.js (e2e)', () => {
-  it('prints usage and exits 0 when no args', async () => {
-    const res = await runCli({
-      cwd: repoRoot,
-      args: [runDayScript],
-    });
+  const project = useTempProject();
 
-    expect(res.code).toBe(0);
-    expect(res.output).toContain('Usage: <day> [year] [part]');
+  it.each([[[]], [['--help']]])('prints usage and exits 0 for %j', (args) => {
+    const { code, stdout } = project.run('run-day.js', args);
+
+    expect(code).toBe(0);
+    expect(stdout).toContain('Usage: npm run run:day -- <day> [year] [part]');
   });
 
-  it('runs part1 and part2 for a given day/year', async () => {
-    await withTempRoot(async (tmpRoot) => {
-      const dayDir = path.join(tmpRoot, '2025', 'day_01');
-      await writeJsFile(path.join(dayDir, 'part1.js'), "console.log('PART1 OK');\n");
-      await writeJsFile(path.join(dayDir, 'part2.js'), "console.log('PART2 OK');\n");
+  it('runs part1 and part2 for a given day/year', () => {
+    project.write('2025/day_01/part1.js', "console.log('PART1 OK');");
+    project.write('2025/day_01/part2.js', "console.log('PART2 OK');");
 
-      const res = await runCli({
-        cwd: repoRoot,
-        args: [runDayScript, '1', '2025'],
-        env: { AOC_PROJECT_ROOT: tmpRoot },
-      });
+    const { code, stdout } = project.run('run-day.js', ['1', '2025']);
 
-      expect(res.code).toBe(0);
-      expect(res.output).toContain('PART1 OK');
-      expect(res.output).toContain('PART2 OK');
-      expect(res.output).toContain('Running');
-      expect(res.output).toContain('part1.js');
-      expect(res.output).toContain('part2.js');
-    });
+    expect(code).toBe(0);
+    expect(stdout).toMatch(/day_01\/part1\.js\nPART1 OK\n[^]*day_01\/part2\.js\nPART2 OK\n/);
   });
 
-  it('defaults to latest discovered year when year is omitted', async () => {
-    await withTempRoot(async (tmpRoot) => {
-      await writeJsFile(
-        path.join(tmpRoot, '2024', 'day_01', 'part1.js'),
-        "console.log('2024 OK');\n"
-      );
-      await writeJsFile(
-        path.join(tmpRoot, '2025', 'day_01', 'part1.js'),
-        "console.log('2025 OK');\n"
-      );
+  it('defaults to latest discovered year when year is omitted', () => {
+    project.write('2024/day_01/part1.js', "console.log('2024 OK');");
+    project.write('2025/day_01/part1.js', "console.log('2025 OK');");
 
-      const res = await runCli({
-        cwd: repoRoot,
-        args: [runDayScript, '1'],
-        env: { AOC_PROJECT_ROOT: tmpRoot },
-      });
+    const { code, stdout } = project.run('run-day.js', ['1']);
 
-      expect(res.code).toBe(0);
-      expect(res.output).toContain('2025 OK');
-      expect(res.output).not.toContain('2024 OK');
-    });
+    expect(code).toBe(0);
+    expect(stdout).toContain('2025 OK');
+    expect(stdout).not.toContain('2024 OK');
   });
 
-  it('runs only the selected part when part is provided', async () => {
-    await withTempRoot(async (tmpRoot) => {
-      const dayDir = path.join(tmpRoot, '2025', 'day_01');
-      await writeJsFile(path.join(dayDir, 'part1.js'), "console.log('PART1 ONLY');\n");
-      await writeJsFile(path.join(dayDir, 'part2.js'), "console.log('PART2 ONLY');\n");
+  it('runs only the selected part when part is provided', () => {
+    project.write('2025/day_01/part1.js', "console.log('PART1 ONLY');");
+    project.write('2025/day_01/part2.js', "console.log('PART2 ONLY');");
 
-      const res = await runCli({
-        cwd: repoRoot,
-        args: [runDayScript, '1', '2025', '2'],
-        env: { AOC_PROJECT_ROOT: tmpRoot },
-      });
+    const { code, stdout } = project.run('run-day.js', ['1', '2025', '2']);
 
-      expect(res.code).toBe(0);
-      expect(res.output).toContain('PART2 ONLY');
-      expect(res.output).not.toContain('PART1 ONLY');
-    });
+    expect(code).toBe(0);
+    expect(stdout).toContain('PART2 ONLY');
+    expect(stdout).not.toContain('PART1 ONLY');
   });
 
-  it('exits with error code when day is invalid', async () => {
-    await withTempRoot(async (tmpRoot) => {
-      const res = await runCli({
-        cwd: repoRoot,
-        args: [runDayScript, '30'],
-        env: { AOC_PROJECT_ROOT: tmpRoot },
-      });
+  it('stops with error code when a part fails', () => {
+    project.write('2025/day_01/part1.js', 'process.exit(1);');
+    project.write('2025/day_01/part2.js', "console.log('not reached');");
 
-      expect(res.code).toBe(2);
-      expect(res.output).toContain('A valid day number must be provided');
-    });
+    const { code, stdout, stderr } = project.run('run-day.js', ['1', '2025']);
+
+    expect(code).toBe(2);
+    expect(stdout).not.toContain('not reached');
+    expect(stderr).toContain('2025/day_01/part1.js failed\nExit code: 1');
   });
 
-  it('exits with error code when year is invalid', async () => {
-    await withTempRoot(async (tmpRoot) => {
-      const res = await runCli({
-        cwd: repoRoot,
-        args: [runDayScript, '1', 'abc'],
-        env: { AOC_PROJECT_ROOT: tmpRoot },
-      });
+  it.each([
+    [['30'], '2025/day_30'],
+    [['1', 'abc'], 'abc/day_01'],
+    [['1', '2025', '2'], '2025/day_01/part2.js'],
+  ])('exits with error code when nothing matches %j', (args, pattern) => {
+    project.write('2025/day_01/part1.js', '');
 
-      expect(res.code).toBe(2);
-      expect(res.output).toContain('Year argument must be a valid year');
-    });
-  });
+    const { code, stderr } = project.run('run-day.js', args);
 
-  it('exits with error code when day directory is missing', async () => {
-    await withTempRoot(async (tmpRoot) => {
-      await writeJsFile(path.join(tmpRoot, '2025', 'day_01', 'part1.js'), "console.log('OK');\n");
-
-      const res = await runCli({
-        cwd: repoRoot,
-        args: [runDayScript, '2', '2025'],
-        env: { AOC_PROJECT_ROOT: tmpRoot },
-      });
-
-      expect(res.code).toBe(2);
-      expect(res.output).toContain('Day directory not found');
-    });
+    expect(code).toBe(2);
+    expect(stderr).toContain(`No solutions match ${pattern}`);
   });
 });
